@@ -2,6 +2,8 @@
 
 MockWright turns your course material into an interactive practice exam. Give Claude your slides, notes or topic list and tell it what the exam looks like; it writes a mock exam that tests what you actually have to recall on the day, publishes it as a private page you can use on your laptop and phone, and analyzes your attempt when you are done.
 
+If it helped you or if you just like the project, please give it a star 🌟
+
 ## What you get
 
 - **Questions shaped like your exam.** The number of areas, questions and question types follows the real exam if you provide this data: single choice, select all, true/false, matching, ordering, multi-part calculations and open questions with a marking rubric and a model answer.
