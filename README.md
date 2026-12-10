@@ -20,7 +20,19 @@ If it helped you or if you just like the project, please give it a star 🌟
 
 ## Install
 
-**In Claude Code** (the command line, or the Code tab of the Claude desktop app), install straight from GitHub. On Claude Code 2.1.275 or later, type in a session:
+You can install MockWright from the Claude desktop app without typing any commands, or with commands in Claude Code.
+
+### In the Claude desktop app
+
+1. Open the **Plugins** page: click **+** in the message box, then **Plugins**, then **Manage plugins**. Click **Add** and choose **Add marketplace**.
+2. Choose **Add from a repository**.
+3. In the **URL** field, enter `Arseni10Lk/mockwright` and click **Sync**.
+4. **MockWright** now appears on the Plugins page. Click **Add to this computer**.
+5. Claude warns you that the plugin can run code on your computer. MockWright [needs this to build your practice test](#what-mockwright-runs-stores-and-connects-to). Click **Continue** to finish.
+
+### With commands in Claude Code
+
+In Claude Code (the command line, or the Code tab of the Claude desktop app), install straight from GitHub. On Claude Code 2.1.275 or later, type in a session:
 
 ```
 /plugin install mockwright --marketplace Arseni10Lk/mockwright
@@ -40,9 +52,9 @@ claude plugin marketplace add Arseni10Lk/mockwright
 claude plugin install mockwright@mockwright
 ```
 
-Start a new session afterwards. Claude uses MockWright on its own whenever you ask for a practice test or mock exam, and you can also call it directly with `/mockwright:practice-test`.
+### After installing
 
-**From Claude's plugin directory:** once MockWright is listed there, you can install it with one click from the directory instead.
+Start a new session. Claude uses MockWright on its own whenever you ask for a practice test or mock exam, and you can also call it directly with `/mockwright:practice-test`.
 
 ## How to use it
 
