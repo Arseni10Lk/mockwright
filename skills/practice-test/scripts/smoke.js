@@ -1,4 +1,4 @@
-// Smoke test for a built (or published) practice-test page.
+// Smoke test for the page template and its sync. Run it when the template or a script changes, not for every quiz.
 // Usage: node smoke.js <page.html> [--quick]
 // Needs jsdom@24 installed in the current folder or next to this script (npm install jsdom@24).
 // --quick skips the 10-second confirmation-bar wait.
@@ -13,6 +13,7 @@ const html = fs.readFileSync(file, "utf8");
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, info) => results.push([name, !!ok, info || ""]);
+const skip = (name, info) => results.push([name, null, info]);
 
 /* ---------- simulated artifact storage ----------
    One database for the artifact, keyed by document path, like the real one. Each viewer's progress lives at
@@ -171,10 +172,10 @@ const earned = (dev, id) => { const doc = dev.w.__ptb.doc(); const a = doc.attem
   R.close();
 
   /* ===== sync between devices ===== */
-  const autoQs = Q.questions.filter(q => q.type !== "open");
-  if (autoQs.length < 3) { check("sync tests need 3 auto-graded questions", false, `only ${autoQs.length}`); }
+  const syncQs = [...Q.questions.filter(q => q.type !== "open"), ...Q.questions.filter(q => q.type === "open")];   // auto-graded first
+  if (syncQs.length < 3) skip("S1–S12 sync between devices", `needs 3 questions, this quiz has ${syncQs.length}`);
   else {
-    const [q1, q2, q3] = autoQs;
+    const [q1, q2, q3] = syncQs;
     const db = makeDb();
     const store = makeStore(db, "u_owner");
     const A = await openDevice({ store });
@@ -190,7 +191,7 @@ const earned = (dev, id) => { const doc = dev.w.__ptb.doc(); const a = doc.attem
     check("S5 the other open device receives the change live", A.answered() === 2, `device A answered ${A.answered()}`);
 
     await Promise.all([answerCorrectly(A, q3), (async () => {})()]);
-    const qB = autoQs[3] || null;
+    const qB = syncQs[3] || null;
     if (qB) await answerCorrectly(B, qB);
     await sleep(1600);
     const want = qB ? 4 : 3;
@@ -216,7 +217,7 @@ const earned = (dev, id) => { const doc = dev.w.__ptb.doc(); const a = doc.attem
   }
 
   let fail = 0;
-  results.forEach(([n, ok, info]) => { console.log((ok ? "PASS " : "FAIL ") + n + (info ? "  [" + info + "]" : "")); if (!ok) fail++; });
+  results.forEach(([n, ok, info]) => { console.log((ok === null ? "SKIP " : ok ? "PASS " : "FAIL ") + n + (info ? "  [" + info + "]" : "")); if (ok === false) fail++; });
   console.log(fail ? `SMOKE FAILED: ${fail} check(s)` : "SMOKE PASSED");
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log("CRASH " + (e && e.stack)); process.exit(2); });

@@ -60,17 +60,16 @@ Feedback:
 Never hand-write the page. This skill ships a tested template; you only write the question data.
 
 Files in this skill's base directory:
-- `assets/template.html`: page shell, styles and engine (rendering, marking, shuffling, scoring, attempts, sync). Do not edit it for one test; if it needs a change, change it for every test and rerun the example.
+- `assets/template.html`: page shell, styles and engine (rendering, marking, shuffling, scoring, attempts, sync). Do not edit it for one test; if it needs a change, change it for every test and run the smoke test (section 4).
 - `scripts/build.js`: checks the data and injects it into the template.
-- `scripts/smoke.js`: scripted test of a built or published page, including multi-device sync.
+- `scripts/smoke.js`: scripted test of the template, including multi-device sync. Only for changes to the template or a script (section 4).
 - `references/question-format.md`: the data format. Read it before writing questions.
 - `examples/minimal.quiz.js`: a complete small quiz to copy the shape from.
 
 Steps:
 1. Write the quiz as `<slug>.quiz.js` in a scratch folder (or in the user's project if they ask), exporting `{ meta, areas, questions }`. Give every calculation a `noGiveaway` list of the formulas it assesses and a `wrong` list of common wrong answers.
-2. Run `node <skill>/scripts/build.js <slug>.quiz.js <slug>.html`. It fails, with one line per problem, on: a missing or duplicate field; a calculation part that is not a complete question ending with "?"; a prompt that asks nothing; a `noGiveaway` string visible before answering; a common wrong answer inside the tolerance; open-question keys that are too short; and correct options skewed by length (more than half of them the longest or the shortest). Fix the data, not the checks, and rebuild until it passes. It also prints the structure and the length-rank counts; read them.
-3. Run the smoke test (section 4), then publish `<slug>.html` (never the `.preview.html` copy) as an artifact with `capabilities: {db: {}, user: {}}`.
-4. After publishing, read the artifact back and run the smoke test on that file too.
+2. Run `node <skill>/scripts/build.js <slug>.quiz.js <slug>.html`. It fails, with one line per problem, on: a missing or duplicate field; a calculation part that is not a complete question ending with "?"; a prompt that asks nothing; a `noGiveaway` string visible before answering; a common wrong answer inside the tolerance; open-question keys that are too short; a blank or repeated option, matching entry or ordering item; points that are not numbers; a literal `<` that would cut off the text after it; and correct options skewed by length (more than half of them the longest or the shortest). Fix the data, not the checks, and rebuild until it passes. It also prints the structure and the length-rank counts; read them.
+3. Publish `<slug>.html` (never the `.preview.html` copy) as an artifact with `capabilities: {db: {}, user: {}}`. If the quiz has figures, look at them first (section 4).
 
 What the template guarantees (keep these true if you ever change it):
 - Questions are inline data, each card is built from its own element reference, and a missing element throws instead of failing silently.
@@ -83,17 +82,20 @@ What the template guarantees (keep these true if you ever change it):
 - Changing a question's content means bumping its `v`; only that question's saved answer is dropped.
 - Keyboard focus rings sit on the inputs (`:focus-visible`), never on labels through `:focus-within` and never where `overflow: hidden` clips them. `[hidden]` always hides.
 
-## 4. Test before publishing (required)
+## 4. Testing
 
-1. Install jsdom once in a scratch folder (`npm install jsdom@24`) and run `node <skill>/scripts/smoke.js <slug>.html` from that folder. It must print `SMOKE PASSED`. It checks: no script errors; one card per question with a prompt and controls; every calculation input shows the grader's tolerance; every calculation part asks a question and every open prompt sets a task; a correct answer earns full points for every question type present; the strip updates; a wrong decimal answer shows the accepted range; the confirmation bar is still open after 10 seconds; archiving clears and re-renders; a reload restores progress; and, against a simulated account, that a fresh device loads saved progress, never overwrites it, two devices answering at once both keep their answers, new attempts and resets reach the other device, and another person opening the shared page starts blank in their own private document. `--quick` skips the 10-second wait while iterating; the final run is without it.
-2. jsdom does not render CSS. Before the first publish of a test that uses a question type or figure not yet seen in a real browser, open the `.preview.html` copy the build writes (it has the publish wrapper: charset, mobile viewport, reset) in a real browser through a local server bound to 127.0.0.1, at desktop width in dark mode and at phone width in light mode. Look at one card of each type selected and checked: radio and checkbox options, true/false toggles, matching selects, ordering buttons, calculation inputs, figures. Selected states must be clean fills with no clipped or doubled outline, nothing may overflow the phone width, and the confirmation bar must be hidden until opened. Stop the server and remove any temporary config you created afterwards.
-3. Tell the user in one line that the build checks and the smoke test passed on the published page, and what you looked at in the browser.
+For a normal quiz, a build that passes is the only check you run. The template is already tested and is the same for every quiz, so do not run the smoke test, open the page in a browser or test it again after publishing. Testing is internal, do not explicitly tell the user about it or its results.
+
+Two special cases need more:
+
+1. **The quiz has figures** (inline SVG you drew, in any field). Before publishing, and again whenever a figure changes, look at each figure in a real browser: open the `.preview.html` copy the build writes (it has the publish wrapper: charset, mobile viewport, reset) through a local server bound to 127.0.0.1, at desktop width in dark mode and at phone width in light mode. Every figure must be readable in both and must not overflow the phone width. Stop the server and remove any temporary config you created afterwards.
+2. **You changed the template or a script.** Install jsdom once in a scratch folder (`npm install jsdom@24`), build a quiz that uses every question type, and run `node <skill>/scripts/smoke.js <slug>.html` from that folder. It must print `SMOKE PASSED`; `--quick` skips a 10-second wait while iterating, but the final run is without it. It checks marking, the score strip, the confirmation bar, attempts, reloads and, against a simulated account, sync between devices and the privacy of a shared page. jsdom does not render CSS, so after a change to the template's styles or markup also open the preview as in case 1 and look at one card of each type selected and checked: selected states must be clean fills with no clipped or doubled outline, nothing may overflow the phone width, and the confirmation bar must be hidden until opened.
 
 ## 5. When the user finishes an attempt
 
 - Read the user's saved document from the artifact's database (collection `data/users/me`, document id = the quiz slug; its `json` field holds `{ attempt: { answers }, history }`, answers keyed by question id with `resp`, `earned`, `locked`, `revealed`, `guessed`) and read all comment threads on the artifact. Comments are notes for you: they mark terms the user doesn't know, guesses, or flawed questions.
 - Report per-area scores and accuracy in a small table, then the patterns behind lost points (for example, missing formulas vs. concept mix-ups), specific facts to fix with the correct version stated briefly, guessed-but-correct questions, and the terms from the comments with short definitions. End with the user's strengths and one concrete next step (for example, a formula sheet or a targeted retest).
 - Separate real mistakes from precision misses: if a numeric answer was right in method but fell outside the tolerance only through rounding, say so instead of counting it as a knowledge gap, and don't put the test's own precision rules into the revision notes.
-- Fix any question the comments show is flawed (giveaway options, ambiguity, errors, unstated precision, a given-away formula, a prompt that asks nothing) in the quiz data, bump its `v`, rebuild, run the smoke test, and republish to the same URL. A flaw in how the page behaves is fixed in the template, for every test.
+- Fix any question the comments show is flawed (giveaway options, ambiguity, errors, unstated precision, a given-away formula, a prompt that asks nothing) in the quiz data, bump its `v`, rebuild, and republish to the same URL. A flaw in how the page behaves is fixed in the template, for every test.
 - When a comment points to a pattern rather than a one-off (the same flaw in several questions, or a flaw this skill's rules allowed), name the pattern, fix every question that has it, and propose the rule change for this skill in your reply.
 - Don't treat odd-looking answers as low effort without asking; there may be a reason (for example, re-entering lost answers from memory).

@@ -7,7 +7,7 @@ See `examples/minimal.quiz.js` (one area, two open questions) for a complete fil
 
 Text fields marked *html* may contain inline HTML (`<b>`, `<sub>`, `<code>`, inline `<svg>` drawn with
 `currentColor` or theme variables such as `var(--ink)` and `var(--accent)`). Do not write `<` as a
-literal less-than in html text; use `&lt;` or the Unicode signs ⟨ ⟩ ≤.
+literal less-than in html text (the build fails on it); use `&lt;` or the Unicode signs ⟨ ⟩ ≤.
 
 ## meta
 
@@ -42,7 +42,9 @@ the page hides the per-area bars and chips.
 | `noGiveaway` | calc: strongly advised | strings (formulas, definitions) this question assesses; the build fails if any appears in the prompt, parts, options or items |
 
 Points: `mcq` 1 (or `pts`), `multi` 2 (or `pts`), `tf` 1 per statement, `match` 1 per row, `order` 2 (or `pts`),
-`calc` sum of parts (each `pts`, default 1), `open` sum of rubric points.
+`calc` sum of parts (each `pts`, default 1), `open` sum of rubric points. Write points as numbers, not text.
+
+Options, matching entries and ordering items must not be blank or repeat each other.
 
 ## per type
 

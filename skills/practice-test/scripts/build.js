@@ -22,12 +22,43 @@ const norm = s => strip(s).toLowerCase().replace(/\s+/g, "");
 const isStr = s => typeof s === "string" && strip(s).length > 0;
 const TYPES = ["mcq", "multi", "tf", "match", "order", "calc", "open"];
 const OPEN_TASK = /\b(explain|define|describe|compare|derive|give|state|list|justify|discuss|outline|sketch|show|prove|calculate|estimate)\b/i;
+// Tags the html fields may use; anything else after "<" is a less-than sign that would swallow the text behind it.
+const TAGS = new Set(("a abbr b blockquote br caption cite code col colgroup dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q s samp small span strong sub summary sup table tbody td tfoot th thead tr u ul var wbr " +
+  "svg g defs desc title style symbol use marker mask pattern clippath lineargradient radialgradient stop filter path line polyline polygon rect circle ellipse text tspan textpath foreignobject image " +
+  "math mrow mi mn mo ms mtext mspace msup msub msubsup mfrac msqrt mroot mover munder munderover mtable mtr mtd mstyle mpadded mphantom semantics annotation").split(" "));
+const TAG = /^<\/?([a-z][a-z0-9]*)(?:\s+[a-z_:][\w:.-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)|\s+(?:open|reversed|hidden))*\s*\/?>/i;
 const INSTRUCTION = /^(select|match|put|order|sort|mark|decide|choose|pick|classify|indicate|identify|arrange|rank|label|assign)\b/i;
+
+// A literal "<" in an html field makes the browser drop the text after it.
+function checkHtml(where, s) {
+  if (typeof s !== "string") return;
+  const t = s.replace(/<!--[\s\S]*?-->/g, "");
+  for (let i = t.indexOf("<"); i >= 0; i = t.indexOf("<", i + 1)) {
+    const m = TAG.exec(t.slice(i));
+    if (m && TAGS.has(m[1].toLowerCase())) { i += m[0].length - 1; continue; }
+    return err(where, `"${t.slice(i, i + 20)}" is not an HTML tag and would cut off the text; write &lt; for a less-than sign`);
+  }
+}
+// Entries of a list the student chooses from or sorts: none blank, no two the same.
+function checkEntries(where, name, list, plainText) {
+  if (!Array.isArray(list)) return;
+  const seen = new Map();
+  list.forEach((s, i) => {
+    if (!isStr(s) && (plainText || typeof s !== "string" || !/<(svg|img)\b/i.test(s))) return err(where, `${name}[${i}] is blank`);
+    const key = s.replace(/\s+/g, " ").trim();
+    if (seen.has(key)) err(where, `${name}[${i}] repeats ${name}[${seen.get(key)}], so a right answer could be marked wrong`);
+    else seen.set(key, i);
+  });
+}
+const isPts = n => typeof n === "number" && isFinite(n) && n > 0;
 
 // ---------- meta & areas ----------
 const meta = quiz.meta || {};
 if (!/^[a-z0-9][a-z0-9-]{2,60}$/.test(meta.slug || "")) err("meta.slug", "required, lowercase letters, digits and hyphens (it names the saved account document)");
 if (!isStr(meta.title)) err("meta.title", "required (2–4 word page name)");
+checkHtml("meta.intro", meta.intro);
+checkHtml("meta.footer", meta.footer);
+(meta.notices || []).forEach((n, i) => checkHtml(`meta.notices[${i}]`, n && n.text));
 const areas = quiz.areas || [];
 if (!Array.isArray(areas) || !areas.length) err("areas", "at least one area is required");
 const areaIds = new Set();
@@ -72,7 +103,10 @@ qs.forEach((q, n) => {
   if (!areaIds.has(q.area)) err(w, `area ${q.area} is not defined in areas`);
   if (!isStr(q.topic)) err(w, "topic is required (the focus list groups mistakes by topic)");
   if (!isStr(q.explain)) err(w, "explain is required (why right is right and why tempting wrong answers are wrong)");
+  if (q.pts !== undefined && !isPts(q.pts)) err(w, "pts must be a number > 0 (not text)");
   const prompt = checkQuestionText(w, q.prompt);
+  ["prompt", "figure", "explain", "model"].forEach(k => checkHtml(`${w} ${k}`, q[k]));
+  ["options", "left", "right", "items"].forEach(k => { if (Array.isArray(q[k])) q[k].forEach((s, i) => checkHtml(`${w} ${k}[${i}]`, s && typeof s === "object" ? s.s : s)); });
 
   // Every question must ask something.
   if (prompt) {
@@ -91,12 +125,14 @@ qs.forEach((q, n) => {
       if (!Array.isArray(q.options) || q.options.length < 3) err(w, "mcq needs at least 3 options");
       else if (!pos(q.correct) || q.correct >= q.options.length) err(w, "correct must index an option");
       else lengthRank(q, q.options, [q.correct]);
+      checkEntries(w, "options", q.options);
       visible.push(...(q.options || []));
       break;
     case "multi":
       if (!Array.isArray(q.options) || q.options.length < 4) err(w, "multi needs at least 4 options");
       else if (!Array.isArray(q.correct) || !q.correct.length || q.correct.some(c => !pos(c) || c >= q.options.length) || new Set(q.correct).size !== q.correct.length) err(w, "correct must be a non-empty list of distinct option indices");
       else { if (q.correct.length === q.options.length) warn(w, "every option is correct"); lengthRank(q, q.options, q.correct); }
+      checkEntries(w, "options", q.options);
       visible.push(...(q.options || []));
       break;
     case "tf":
@@ -112,10 +148,13 @@ qs.forEach((q, n) => {
         else if (new Set(q.answer).size !== q.answer.length) warn(w, "two left items share the same right item");
         if (q.right.length <= q.left.length) warn(w, "add one or two unused right-hand options so the last match is not free");
       }
+      checkEntries(w, "left", q.left);
+      checkEntries(w, "right", q.right, true);                // the page shows these as plain text in a menu
       visible.push(...(q.left || []), ...(q.right || []));
       break;
     case "order":
       if (!Array.isArray(q.items) || q.items.length < 3) err(w, "order needs at least 3 items, listed in the correct order");
+      checkEntries(w, "items", q.items);
       visible.push(...(q.items || []));
       break;
     case "calc":
@@ -124,6 +163,8 @@ qs.forEach((q, n) => {
         const pw = `${w} part ${p.label || i + 1}`;
         if (!isStr(p.text)) err(pw, "text is required");
         else if (!endsWithQ(p.text)) err(pw, "each part must be a complete question ending with '?' (say exactly what to give)");
+        ["label", "text", "unit"].forEach(k => checkHtml(`${pw} ${k}`, p[k]));
+        if (p.pts !== undefined && !isPts(p.pts)) err(pw, "pts must be a number > 0 (not text)");
         if (typeof p.ans !== "number" || !isFinite(p.ans)) err(pw, "ans must be a finite number");
         if (!p.int) {
           if (typeof p.tol !== "number" || !(p.tol > 0)) err(pw, "tol (> 0) is required unless int: true");
@@ -140,7 +181,8 @@ qs.forEach((q, n) => {
     case "open":
       if (!Array.isArray(q.rubric) || q.rubric.length < 3) err(w, "open needs a rubric of at least 3 elements (4–6 recommended)");
       else q.rubric.forEach((r, i) => {
-        if (!isStr(r.text) || !(r.pts > 0)) err(w, `rubric[${i}] needs text and pts > 0`);
+        if (!isStr(r.text) || !isPts(r.pts)) err(w, `rubric[${i}] needs text and pts, a number > 0 (not text)`);
+        checkHtml(`${w} rubric[${i}]`, r.text);
         if (!Array.isArray(r.keys) || !r.keys.length) err(w, `rubric[${i}] needs keys (specific terms used to pre-tick it)`);
         else r.keys.forEach(k => { if (String(k).trim().length < 3) err(w, `rubric[${i}] key "${k}" is too short to be specific`); });
       });

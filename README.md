@@ -16,7 +16,7 @@ If it helped you or if you just like the project, please give it a star 🌟
 ## Requirements
 
 - A Claude plan with artifacts, used in an environment where Claude can run commands.
-- Node.js 18 or newer, and npm for the one-time test dependency.
+- Node.js 18 or newer.
 
 ## Install
 
@@ -59,9 +59,9 @@ I originally created it to prepare for exams in various engineering subjects fro
 
 ## What MockWright runs, stores and connects to
 
-- **Local scripts.** Claude runs `scripts/build.js` (checks the question data and builds the page) and `scripts/smoke.js` (an automated test of the page) with Node.js, in a scratch folder. They read only the quiz file and the page they are given.
-- **One test dependency.** For the automated test, Claude installs `jsdom@24` from the npm registry into that scratch folder.
-- **A temporary local server.** For a visual check of the page, Claude may start a web server bound to `127.0.0.1` on your machine, look at the page in its browser, and then stop the server.
+- **One local script.** For every practice test, Claude runs `scripts/build.js` with Node.js, in a scratch folder. It checks the question data and builds the page, and reads only the quiz file and the page template.
+- **A temporary local server, only for tests with figures.** To check that the figures look right, Claude may start a web server bound to `127.0.0.1` on your machine, look at the page in its browser, and then stop the server.
+- **An automated page test, only when MockWright itself is changed.** If you ask Claude to change the page template or a script, it runs `scripts/smoke.js`, which needs npm: Claude installs `jsdom@24` from the npm registry into the scratch folder. It may also use the local server above to check the layout.
 - **Your page.** The test is published as a claude.ai artifact, private to you until you share it.
 - **Your progress.** Answers are stored in the artifact's own database, in each viewer's private area (`data/users/<viewer id>/<test name>`), and cached in the browser. Claude reads your record only when you ask it to analyze an attempt.
 - **Fonts.** The page loads its fonts from Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`). It makes no other network requests and has no analytics or tracking.
@@ -73,7 +73,7 @@ I originally created it to prepare for exams in various engineering subjects fro
 .claude-plugin/marketplace.json     lets Claude Code install the plugin straight from this repository
 skills/practice-test/SKILL.md       how Claude writes, builds, tests and reviews a practice test
 skills/practice-test/assets/        the page template (engine, styles, sync)
-skills/practice-test/scripts/       build.js (data checks and build) and smoke.js (automated test)
+skills/practice-test/scripts/       build.js (data checks and build) and smoke.js (page test, for template or script changes)
 skills/practice-test/references/    the question data format
 skills/practice-test/examples/      a complete example quiz
 ```
